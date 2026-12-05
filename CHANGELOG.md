@@ -1,6 +1,12 @@
 # Changelog
 
 ## Unreleased
+### Fixed
+- **A settled approval could be decided again.** A request that had been denied,
+  or had timed out unanswered, could still be flipped to approved, so the queue
+  reported an approval for an action that was refused. A second decision that
+  arrived before the waiting tool resumed would even run it. The first decision
+  is final now and the API answers 409 to any later one.
 
 ## 0.6.2 - 2026-11-24
 ### Fixed

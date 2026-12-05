@@ -1,6 +1,6 @@
 import pytest
 
-from atlas.executors.approvals import ApprovalQueue, ApprovalState
+from atlas.executors.approvals import AlreadyResolvedError, ApprovalQueue, ApprovalState
 
 
 class _Notifier:
@@ -48,6 +48,24 @@ async def test_wait_timeout_marks_request_denied():
     assert await queue.wait(rid, timeout=0.01) is False
     assert queue.all()[0].state == ApprovalState.DENIED
     assert queue.pending() == []
+
+
+async def test_a_denial_cannot_be_overturned_before_the_waiter_resumes():
+    queue = ApprovalQueue()
+    rid = await queue.request("run_shell", {})
+    queue.resolve(rid, approved=False)
+    with pytest.raises(AlreadyResolvedError):
+        queue.resolve(rid, approved=True)
+    assert await queue.wait(rid, timeout=1.0) is False
+
+
+async def test_a_timed_out_request_cannot_be_approved_later():
+    queue = ApprovalQueue()
+    rid = await queue.request("run_shell", {})
+    await queue.wait(rid, timeout=0.01)
+    with pytest.raises(AlreadyResolvedError):
+        queue.resolve(rid, approved=True)
+    assert queue.all()[0].state == ApprovalState.DENIED
 
 
 def test_resolve_unknown_id_raises():

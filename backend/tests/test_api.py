@@ -85,6 +85,10 @@ def test_approvals_roundtrip(make_app):
 
         assert client.get("/approvals").json()[0]["state"] == "approved"
 
+        second = client.post(f"/approvals/{request_id}", json={"approved": False})
+        assert second.status_code == 409
+        assert client.get("/approvals").json()[0]["state"] == "approved"
+
 
 def test_decide_unknown_approval(make_app):
     api_main, _ = make_app()

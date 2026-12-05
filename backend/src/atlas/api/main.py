@@ -13,7 +13,7 @@ from pydantic import BaseModel
 
 from atlas.config import settings
 from atlas.events import AgentEvent
-from atlas.executors.approvals import ApprovalQueue
+from atlas.executors.approvals import AlreadyResolvedError, ApprovalQueue
 from atlas.memory import Ledger, SkillStore, TaskState
 from atlas.orchestrator import Orchestrator
 
@@ -111,6 +111,8 @@ async def decide_approval(request_id: str, body: ApprovalDecision) -> dict[str, 
         return approvals.resolve(request_id, body.approved).model_dump()
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=f"unknown approval: {request_id}") from exc
+    except AlreadyResolvedError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 class IngestIn(BaseModel):

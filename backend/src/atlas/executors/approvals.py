@@ -25,6 +25,10 @@ class ApprovalRequest(BaseModel):
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
 
+class AlreadyResolvedError(Exception):
+    """The request was approved, denied or timed out before this decision arrived."""
+
+
 class ApprovalQueue:
     """In-process queue; requests surface on the dashboard and optionally via Telegram."""
 
@@ -50,10 +54,16 @@ class ApprovalQueue:
         return self._requests[request_id].state == ApprovalState.APPROVED
 
     def resolve(self, request_id: str, approved: bool) -> ApprovalRequest:
-        """Settle a pending request. Raises KeyError if the id is unknown."""
+        """Settle a pending request. The first decision is final.
+
+        Raises KeyError if the id is unknown and AlreadyResolvedError if the
+        request is no longer pending.
+        """
         req = self._requests.get(request_id)
         if req is None:
             raise KeyError(request_id)
+        if req.state != ApprovalState.PENDING:
+            raise AlreadyResolvedError(f"approval {request_id} is already {req.state.value}")
         req.state = ApprovalState.APPROVED if approved else ApprovalState.DENIED
         self._events[request_id].set()
         return req
