@@ -43,3 +43,12 @@ async def test_destructive_approved_executes(tmp_path):
     asyncio.get_event_loop().create_task(approve_soon())
     out = await reg.execute("delete_path", approval_queue=queue, path=str(victim))
     assert "deleted" in out and not victim.exists()
+
+
+@pytest.mark.asyncio
+async def test_destructive_without_a_queue_is_refused(tmp_path):
+    reg = default_registry()
+    victim = tmp_path / "safe.txt"
+    victim.write_text("still here")
+    out = await reg.execute("delete_path", path=str(victim))
+    assert "DENIED" in out and victim.exists()
