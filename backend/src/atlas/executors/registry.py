@@ -46,7 +46,9 @@ class ToolRegistry:
     async def execute(self, name: str, approval_queue: Any = None, **kwargs: Any) -> str:
         """Execute a tool; destructive tools are parked in the approval queue instead."""
         tool = self.get(name)
-        if tool.risk == Risk.DESTRUCTIVE and approval_queue is not None:
+        if tool.risk == Risk.DESTRUCTIVE:
+            if approval_queue is None:
+                return f"[DENIED] {name} is destructive and no approval queue was given"
             request_id = await approval_queue.request(tool_name=name, args=kwargs)
             approved = await approval_queue.wait(request_id)
             if not approved:
