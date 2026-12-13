@@ -137,10 +137,7 @@ jobs:
       - name: Audit dependencies for known vulnerabilities
         run: uv run --with pip-audit pip-audit --skip-editable
       - name: Check dependency licences
-        run: |
-          uv run --with pip-licenses pip-licenses \
-            --format=markdown \
-            --fail-on="GPL v3;AGPL v3;SSPL"
+        run: uv run --with pip-licenses python scripts/check_licenses.py
 
   web:
     name: Web (lint + type-check + build)
