@@ -52,3 +52,39 @@ async def test_destructive_without_a_queue_is_refused(tmp_path):
     victim.write_text("still here")
     out = await reg.execute("delete_path", path=str(victim))
     assert "DENIED" in out and victim.exists()
+
+
+@pytest.mark.asyncio
+async def test_run_python_is_killed_at_the_timeout():
+    from atlas.executors.registry import _run_python
+
+    out = await _run_python("import time; time.sleep(30)", timeout=0.5)
+    assert out == "[TIMEOUT after 0.5s]"
+
+
+@pytest.mark.asyncio
+async def test_approved_delete_removes_a_whole_directory(tmp_path):
+    reg = default_registry()
+    victim = tmp_path / "tree"
+    (victim / "inner").mkdir(parents=True)
+    (victim / "inner" / "a.txt").write_text("x")
+    queue = ApprovalQueue()
+
+    task = asyncio.create_task(reg.execute("delete_path", approval_queue=queue, path=str(victim)))
+    await asyncio.sleep(0.05)
+    queue.resolve(queue.pending()[0].id, approved=True)
+    out = await task
+    assert "deleted" in out and not victim.exists()
+
+
+@pytest.mark.asyncio
+async def test_deleting_a_missing_path_is_a_no_op(tmp_path):
+    from atlas.executors.registry import _delete_path
+
+    assert "deleted" in await _delete_path(str(tmp_path / "nope"))
+
+
+def test_for_team_skips_unknown_tool_names():
+    reg = default_registry()
+    names = [t.name for t in reg.for_team(["run_python", "not_a_tool", "delete_path"])]
+    assert names == ["run_python", "delete_path"]
