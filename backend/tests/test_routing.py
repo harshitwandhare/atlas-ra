@@ -27,3 +27,13 @@ def test_router_defaults_to_systems():
     route = Orchestrator._route
     assert route("run a comfyui workflow for upscaling") == "systems"
     assert route("set up a new conda environment") == "systems"
+
+
+def test_router_hints_match_whole_words_only():
+    route = Orchestrator._route
+    # "spreadsheet" and "threading" contain "read" but are not about reading.
+    assert route("set up a spreadsheet for the lab") == "systems"
+    assert route("fix the threading bug in the worker") == "systems"
+    # Inflected forms of a hint still route.
+    assert route("reading list on diffusion models") == "research"
+    assert route("compare the findings") == "research"
