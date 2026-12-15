@@ -7,6 +7,7 @@ dashboard and audit trail are always consistent.
 from __future__ import annotations
 
 import asyncio
+import re
 from collections.abc import AsyncIterator, Callable, Coroutine
 from typing import Any
 
@@ -72,9 +73,11 @@ class Orchestrator:
             "organize files",
             "windows settings",
         )
-        if any(hint in lowered for hint in ops_hints):
+        # A hint has to start a word, so "spreadsheet" and "threading" do not
+        # trip "read" while "papers" and "reading" still count.
+        if any(re.search(rf"\b{re.escape(hint)}", lowered) for hint in ops_hints):
             return "ops"
-        if any(hint in lowered for hint in research_hints):
+        if any(re.search(rf"\b{re.escape(hint)}", lowered) for hint in research_hints):
             return "research"
         return "systems"
 
