@@ -33,7 +33,8 @@ class Bus:
 
     async def publish(self, event: AgentEvent) -> None:
         dead = []
-        for ws in self._clients:
+        # Over a copy: a client can join or leave while a send is awaiting.
+        for ws in list(self._clients):
             try:
                 await ws.send_text(event.model_dump_json())
             except Exception:
