@@ -1,7 +1,15 @@
 # Changelog
 
 ## Unreleased
+
+## 0.6.4 - 2026-12-16
 ### Fixed
+- **Destructive tools ran unchecked without an approval queue.** A registry
+  given no queue executed them directly. It refuses them now.
+- **Goals were routed on substrings.** "spreadsheet" and "threading" matched
+  "read" and went to the research team. A hint has to start a word now.
+- **The licence check could not fail.** It passes and fails on real licence
+  data now.
 - **Opening the dashboard during a run could strand the task.** A client that
   connected or dropped while an event was being sent raised inside the
   orchestrator, and the error handler published through the same bus, so the
