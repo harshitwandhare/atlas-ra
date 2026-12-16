@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased
+### Fixed
+- **Opening the dashboard during a run could strand the task.** A client that
+  connected or dropped while an event was being sent raised inside the
+  orchestrator, and the error handler published through the same bus, so the
+  task could be left in `running`.
 
 ## 0.6.3 - 2026-12-05
 ### Fixed
