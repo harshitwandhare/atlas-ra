@@ -38,12 +38,17 @@ class Orchestrator:
             "ops": OpsTeam(),
         }
         self._critic = Critic()
+        # The event loop keeps only weak references to tasks, so hold each run
+        # here until it finishes or it can be collected halfway through.
+        self._runs: set[asyncio.Task[None]] = set()
 
     async def submit_goal(self, goal: str) -> str:
         """Create and run a task, routed to the best-matching team."""
         team_name = self._route(goal)
         task = self._ledger.create_task(goal=goal, team=team_name)
-        asyncio.create_task(self._supervised_run(task.id, goal, team_name))
+        run = asyncio.create_task(self._supervised_run(task.id, goal, team_name))
+        self._runs.add(run)
+        run.add_done_callback(self._runs.discard)
         return task.id
 
     async def _supervised_run(self, task_id: str, goal: str, team_name: str) -> None:

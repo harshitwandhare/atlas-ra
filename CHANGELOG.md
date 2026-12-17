@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+### Fixed
+- **A running goal could be collected partway.** The orchestrator kept no
+  reference to the task it started, and the event loop only holds a weak one.
 
 ## 0.6.4 - 2026-12-16
 ### Fixed

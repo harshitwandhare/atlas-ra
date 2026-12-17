@@ -39,6 +39,15 @@ async def test_success_lifecycle(tmp_path, monkeypatch):
     assert len(fake.calls) == 1
 
 
+async def test_run_is_referenced_until_it_finishes(tmp_path, monkeypatch):
+    orch, _, _, _ = make_orchestrator(tmp_path, monkeypatch, FakeProvider())
+
+    await orch.submit_goal("Install StreamDiffusion")
+
+    assert len(orch._runs) == 1
+    assert await poll_until(lambda: not orch._runs)
+
+
 async def test_provider_error_exhausts_retries_then_escalates(tmp_path, monkeypatch):
     fake = FakeProvider(scripts=[ERROR_SCRIPT])  # last script repeats every attempt
     orch, ledger, sink, _ = make_orchestrator(tmp_path, monkeypatch, fake)
