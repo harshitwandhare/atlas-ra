@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import time
+from pathlib import Path
 
 from fastapi.testclient import TestClient
 
@@ -98,15 +99,18 @@ def test_decide_unknown_approval(make_app):
         assert resp.json() == {"detail": "unknown approval: doesnotexist"}
 
 
-def test_ingest_endpoint_text_file(make_app, tmp_path, monkeypatch):
+def test_ingest_endpoint_text_file(make_app, tmp_path):
     api_main, _ = make_app()
-    monkeypatch.chdir(tmp_path)
     source = tmp_path / "notes.txt"
     source.write_text("Wan 2.2 fits in 10GB with the 5B model.", encoding="utf-8")
 
     with TestClient(api_main.app) as client:
         result = client.post("/ingest", json={"source": str(source)}).json()
         assert result["chars"] > 0 and "id" in result
+
+    # The store lands in the configured directory, not the working directory.
+    assert (tmp_path / "semantic" / "docs.jsonl").exists()
+    assert not (Path.cwd() / ".atlas_semantic").exists()
 
 
 def test_websocket_receives_task_events(make_app):

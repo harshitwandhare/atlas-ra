@@ -39,6 +39,7 @@ Backend settings come from environment variables prefixed `ATLAS_` or a
 | `ATLAS_PROVIDER` | `claude` | Agent runtime: `claude` (Claude Agent SDK via local Claude Code auth), `langgraph`, or `ollama` (fully offline) |
 | `ATLAS_DB_PATH` | `atlas.db` | SQLite ledger location |
 | `ATLAS_SKILLS_DIR` | `../skills` | Procedural-memory playbooks directory |
+| `ATLAS_SEMANTIC_DIR` | `.atlas_semantic` | Where `/ingest` stores semantic memory |
 | `ATLAS_MAX_RETRIES` | `2` | Critic-rejected attempts before a task escalates |
 
 `provider=claude` needs no API key on a machine where Claude Code is signed in — the

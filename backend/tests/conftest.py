@@ -102,6 +102,7 @@ def make_app(tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> Any:
 
         monkeypatch.setattr(settings, "db_path", str(tmp_path / "atlas-test.db"))
         monkeypatch.setattr(settings, "skills_dir", str(skills_dir))
+        monkeypatch.setattr(settings, "semantic_dir", str(tmp_path / "semantic"))
 
         import atlas.orchestrator.core as core
 
