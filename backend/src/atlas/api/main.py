@@ -125,7 +125,7 @@ async def ingest_source(body: IngestIn) -> dict[str, Any]:
     from atlas.ingest import ingest
     from atlas.memory.semantic import SemanticStore
 
-    store = SemanticStore(".atlas_semantic")
+    store = SemanticStore(settings.semantic_dir)
     doc = ingest(body.source, store)
     return {"id": doc.id, "chars": len(doc.text), "procedure_draft": "procedure_draft" in doc.meta}
 
