@@ -29,3 +29,42 @@ async def test_a_client_leaving_mid_publish_does_not_break_the_send() -> None:
     await bus.publish(AgentEvent(type=EventType.MESSAGE_DELTA, task_id="t1"))
 
     assert len(leaver.sent) == 1
+
+
+async def test_a_client_that_fails_to_receive_is_dropped() -> None:
+    bus = Bus()
+
+    class _Broken(_Client):
+        async def send_text(self, data: str) -> None:
+            raise RuntimeError("socket closed")
+
+    broken, healthy = _Broken(), _Client()
+    await bus.connect(broken)
+    await bus.connect(healthy)
+
+    await bus.publish(AgentEvent(type=EventType.MESSAGE_DELTA, task_id="t1"))
+    await bus.publish(AgentEvent(type=EventType.MESSAGE_DELTA, task_id="t1"))
+
+    assert len(healthy.sent) == 2
+    assert bus._clients == {healthy}
+
+
+async def test_ws_endpoint_unregisters_a_socket_that_dies_on_ping(monkeypatch) -> None:
+    from atlas.api import main
+
+    class _Dying(_Client):
+        async def send_text(self, data: str) -> None:
+            raise RuntimeError("Cannot call send once a close message has been sent")
+
+    async def _no_wait(_seconds: float) -> None:
+        return None
+
+    monkeypatch.setattr(main.asyncio, "sleep", _no_wait)
+    ws = _Dying()
+
+    try:
+        await main.ws_events(ws)  # type: ignore[arg-type]
+    except RuntimeError:
+        pass
+
+    assert ws not in main.bus._clients

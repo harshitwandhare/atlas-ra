@@ -138,4 +138,7 @@ async def ws_events(ws: WebSocket) -> None:
             await asyncio.sleep(30)
             await ws.send_text('{"type":"ping"}')
     except WebSocketDisconnect:
+        pass
+    finally:
+        # A send on a half-closed socket raises RuntimeError, not a disconnect.
         bus.disconnect(ws)
