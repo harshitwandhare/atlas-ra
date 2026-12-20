@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from atlas.api.main import Bus
 from atlas.events import AgentEvent, EventType
 
@@ -62,9 +64,7 @@ async def test_ws_endpoint_unregisters_a_socket_that_dies_on_ping(monkeypatch) -
     monkeypatch.setattr(main.asyncio, "sleep", _no_wait)
     ws = _Dying()
 
-    try:
+    with pytest.raises(RuntimeError):
         await main.ws_events(ws)  # type: ignore[arg-type]
-    except RuntimeError:
-        pass
 
     assert ws not in main.bus._clients
