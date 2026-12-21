@@ -1,7 +1,14 @@
 # Changelog
 
 ## Unreleased
+
+## 0.6.5 - 2026-12-21
 ### Fixed
+- **Dead dashboard sockets stayed registered.** A half-closed connection raised
+  something other than a disconnect and was never removed from the bus. Every
+  client is unregistered when its handler exits.
+- **The ingest endpoint ignored the store setting.** `ATLAS_SEMANTIC_DIR` now
+  decides where ingested documents land.
 - **Ingesting a source froze the server.** `POST /ingest` downloaded and parsed
   on the event loop, so the API, the dashboard socket and running goals stalled
   until it finished. It runs on a worker thread now, and a missing file answers
