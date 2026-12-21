@@ -126,7 +126,12 @@ async def ingest_source(body: IngestIn) -> dict[str, Any]:
     from atlas.memory.semantic import SemanticStore
 
     store = SemanticStore(settings.semantic_dir)
-    doc = ingest(body.source, store)
+    # Downloads and document parsing block for as long as they take, so they run
+    # off the event loop to keep the API, the websocket and running goals moving.
+    try:
+        doc = await asyncio.to_thread(ingest, body.source, store)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=f"file not found: {body.source}") from exc
     return {"id": doc.id, "chars": len(doc.text), "procedure_draft": "procedure_draft" in doc.meta}
 
 

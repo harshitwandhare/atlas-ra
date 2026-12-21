@@ -9,8 +9,12 @@ from __future__ import annotations
 
 import json
 import re
+import threading
 from dataclasses import dataclass, field
 from pathlib import Path
+
+# Ingests run on worker threads, and each one may build its own store.
+_APPEND_LOCK = threading.Lock()
 
 
 @dataclass
@@ -28,7 +32,7 @@ class SemanticStore:
         self._index = self._path / "docs.jsonl"
 
     def add(self, doc: Doc) -> None:
-        with self._index.open("a", encoding="utf-8") as f:
+        with _APPEND_LOCK, self._index.open("a", encoding="utf-8") as f:
             f.write(json.dumps(doc.__dict__) + "\n")
 
     def search(self, query: str, k: int = 5) -> list[Doc]:
