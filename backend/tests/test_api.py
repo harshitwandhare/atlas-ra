@@ -8,6 +8,8 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
+from atlas.memory.semantic import Doc
+
 SKILL = "---\nname: demo\nversion: 1.0.0\ntriggers: demo\n---\nDemo body."
 
 
@@ -111,6 +113,34 @@ def test_ingest_endpoint_text_file(make_app, tmp_path):
     # The store lands in the configured directory, not the working directory.
     assert (tmp_path / "semantic" / "docs.jsonl").exists()
     assert not (Path.cwd() / ".atlas_semantic").exists()
+
+
+def test_ingest_runs_off_the_event_loop(make_app, monkeypatch):
+    api_main, _ = make_app()
+    on_loop = []
+
+    def fake_ingest(source, store):
+        try:
+            asyncio.get_running_loop()
+            on_loop.append(True)
+        except RuntimeError:
+            on_loop.append(False)
+        return Doc(id="abc", text="hello", source=source)
+
+    monkeypatch.setattr("atlas.ingest.ingest", fake_ingest)
+    with TestClient(api_main.app) as client:
+        result = client.post("/ingest", json={"source": "notes.txt"}).json()
+
+    assert result["chars"] == 5
+    assert on_loop == [False]
+
+
+def test_ingest_missing_file_is_404(make_app, tmp_path):
+    api_main, _ = make_app()
+    with TestClient(api_main.app) as client:
+        resp = client.post("/ingest", json={"source": str(tmp_path / "gone.txt")})
+
+    assert resp.status_code == 404
 
 
 def test_websocket_receives_task_events(make_app):

@@ -2,6 +2,10 @@
 
 ## Unreleased
 ### Fixed
+- **Ingesting a source froze the server.** `POST /ingest` downloaded and parsed
+  on the event loop, so the API, the dashboard socket and running goals stalled
+  until it finished. It runs on a worker thread now, and a missing file answers
+  404 instead of 500.
 - **A running goal could be collected partway.** The orchestrator kept no
   reference to the task it started, and the event loop only holds a weak one.
 
