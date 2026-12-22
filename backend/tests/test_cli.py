@@ -98,3 +98,31 @@ def test_tasks_empty(monkeypatch):
 def test_unknown_command():
     result = runner.invoke(app, ["frobnicate"])
     assert result.exit_code != 0
+
+
+def test_serve_passes_options_to_uvicorn(monkeypatch):
+    calls: list[tuple[tuple[Any, ...], dict[str, Any]]] = []
+    monkeypatch.setattr("atlas.cli.uvicorn.run", lambda *a, **kw: calls.append((a, kw)))
+    result = runner.invoke(app, ["serve", "--host", "0.0.0.0", "--port", "9100", "--reload"])
+
+    assert result.exit_code == 0
+    assert calls == [(("atlas.api.main:app",), {"host": "0.0.0.0", "port": 9100, "reload": True})]
+
+
+def test_serve_defaults_to_loopback(monkeypatch):
+    calls: list[dict[str, Any]] = []
+    monkeypatch.setattr("atlas.cli.uvicorn.run", lambda *a, **kw: calls.append(kw))
+    runner.invoke(app, ["serve"])
+
+    assert calls == [{"host": "127.0.0.1", "port": 8000, "reload": False}]
+
+
+def test_tasks_server_unreachable_exits_nonzero(monkeypatch):
+    def boom(req, timeout=0):
+        raise urllib.error.URLError("refused")
+
+    monkeypatch.setattr("urllib.request.urlopen", boom)
+    result = runner.invoke(app, ["tasks"])
+
+    assert result.exit_code == 1
+    assert "cannot reach ATLAS" in result.output
