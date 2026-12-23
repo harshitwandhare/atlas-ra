@@ -25,9 +25,11 @@ def extract_procedure(text: str, min_steps: int = 3) -> str | None:
         clean = re.sub(r"<[^>]{0,200}>", "", line).strip()  # strip srt/html tags
         if _IMPERATIVE.match(clean) and len(clean) > 12:
             steps.append(clean.rstrip("."))
-    if len(steps) < min_steps:
+    # auto-captions repeat lines, so count distinct steps against the minimum
+    unique = list(dict.fromkeys(steps))
+    if len(unique) < min_steps:
         return None
-    numbered = "\n".join(f"{i + 1}. {s}" for i, s in enumerate(dict.fromkeys(steps)))
+    numbered = "\n".join(f"{i + 1}. {s}" for i, s in enumerate(unique))
     return (
         "---\nname: DRAFT-extracted-procedure\nversion: 0.0.1\ntriggers: \n---\n"
         "# DRAFT procedure (extracted; requires human review)\n\n" + numbered
