@@ -35,6 +35,11 @@ def test_no_procedure_in_prose():
     assert extract_procedure("This is just an essay about art history.") is None
 
 
+def test_repeated_caption_lines_do_not_pass_min_steps():
+    # Auto-captions repeat each line; three copies of one step is still one step.
+    assert extract_procedure("Install the package now\n" * 3) is None
+
+
 def test_procedure_extraction_handles_unclosed_tag_runs():
     # A line with many "<" and no closing ">" used to make the tag-stripping
     # regex backtrack quadratically. It should stay fast and just pass the
