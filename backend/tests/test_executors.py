@@ -88,3 +88,46 @@ def test_for_team_skips_unknown_tool_names():
     reg = default_registry()
     names = [t.name for t in reg.for_team(["run_python", "not_a_tool", "delete_path"])]
     assert names == ["run_python", "delete_path"]
+
+
+@pytest.mark.asyncio
+async def test_approved_delete_removes_file_and_directory(tmp_path):
+    reg = default_registry()
+    queue = ApprovalQueue()
+    victim_file = tmp_path / "note.txt"
+    victim_file.write_text("x")
+    victim_dir = tmp_path / "scratch"
+    (victim_dir / "inner").mkdir(parents=True)
+    (victim_dir / "inner" / "a.txt").write_text("y")
+
+    async def approve_all():
+        for _ in range(2):
+            while not queue.pending():
+                await asyncio.sleep(0.01)
+            queue.resolve(queue.pending()[0].id, approved=True)
+
+    approver = asyncio.create_task(approve_all())
+    out_file = await reg.execute("delete_path", approval_queue=queue, path=str(victim_file))
+    out_dir = await reg.execute("delete_path", approval_queue=queue, path=str(victim_dir))
+    await approver
+
+    assert out_file == f"deleted {victim_file}"
+    assert out_dir == f"deleted {victim_dir}"
+    assert not victim_file.exists() and not victim_dir.exists()
+
+
+@pytest.mark.asyncio
+async def test_run_python_timeout_kills_the_process():
+    from atlas.executors.registry import _run_python
+
+    out = await _run_python("import time; time.sleep(30)", timeout=0.5)
+    assert out == "[TIMEOUT after 0.5s]"
+
+
+@pytest.mark.asyncio
+async def test_run_python_keeps_only_the_tail_of_long_output():
+    from atlas.executors.registry import _run_python
+
+    out = await _run_python("print('a' * 9000 + 'END')")
+    assert len(out) == 8000
+    assert out.rstrip().endswith("END")
