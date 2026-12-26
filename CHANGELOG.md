@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased
+### Fixed
+- **Repeated caption lines passed the procedure minimum.** Auto-captions say the same
+  line several times, and ingest counted those repeats toward the three-step
+  minimum. It now counts distinct steps, so a transcript that repeats one
+  instruction no longer becomes a draft skill.
 
 ## 0.6.5 - 2026-12-21
 ### Fixed
