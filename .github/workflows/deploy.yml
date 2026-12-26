@@ -19,9 +19,16 @@ on:
 permissions:
   contents: read
 
+# Queue deploys instead of running two at once; a half-finished production
+# deploy is never cancelled by a newer push.
+concurrency:
+  group: ${{ github.workflow }}-production
+  cancel-in-progress: false
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     environment: production
     defaults:
       run:
