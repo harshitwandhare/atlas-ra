@@ -131,3 +131,60 @@ async def test_run_python_keeps_only_the_tail_of_long_output():
     out = await _run_python("print('a' * 9000 + 'END')")
     assert len(out) == 8000
     assert out.rstrip().endswith("END")
+
+
+class _FakeProc:
+    def __init__(self, output: bytes = b"", hang: bool = False) -> None:
+        self._output = output
+        self._hang = hang
+        self.killed = False
+
+    async def communicate(self) -> tuple[bytes, None]:
+        if self._hang:
+            await asyncio.sleep(30)
+        return self._output, None
+
+    def kill(self) -> None:
+        self.killed = True
+
+
+def _patch_subprocess(monkeypatch: pytest.MonkeyPatch, proc: _FakeProc) -> list[tuple]:
+    calls: list[tuple] = []
+
+    async def fake_exec(*args, **kwargs):
+        calls.append(args)
+        return proc
+
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_exec)
+    return calls
+
+
+@pytest.mark.asyncio
+async def test_run_powershell_passes_the_command_without_a_profile(monkeypatch):
+    from atlas.executors.registry import _run_powershell
+
+    calls = _patch_subprocess(monkeypatch, _FakeProc(b"hello\r\n"))
+    out = await _run_powershell("Write-Output hello")
+    assert out == "hello\r\n"
+    assert calls == [("powershell", "-NoProfile", "-Command", "Write-Output hello")]
+
+
+@pytest.mark.asyncio
+async def test_run_powershell_timeout_kills_the_process(monkeypatch):
+    from atlas.executors.registry import _run_powershell
+
+    proc = _FakeProc(hang=True)
+    _patch_subprocess(monkeypatch, proc)
+    out = await _run_powershell("Start-Sleep 30", timeout=0.05)
+    assert out == "[TIMEOUT after 0.05s]"
+    assert proc.killed
+
+
+@pytest.mark.asyncio
+async def test_run_powershell_keeps_only_the_tail_of_long_output(monkeypatch):
+    from atlas.executors.registry import _run_powershell
+
+    _patch_subprocess(monkeypatch, _FakeProc(b"a" * 9000 + b"END"))
+    out = await _run_powershell("anything")
+    assert len(out) == 8000
+    assert out.endswith("END")
