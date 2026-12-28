@@ -68,3 +68,53 @@ async def test_email_sent_after_human_approval():
     asyncio.get_event_loop().create_task(approve())
     result = await watcher.send_reply("prof@utd.edu", "Re: Task", "On it.")
     assert "SENT" in result and adapter.sent == ["d1"]
+
+
+class _MultiAdapter:
+    """Returns a different inbox per watched contact."""
+
+    def __init__(self, inboxes):
+        self._inboxes = inboxes
+        self.asked = []
+
+    def fetch_unread_from(self, sender_filter):
+        self.asked.append(sender_filter)
+        return self._inboxes.get(sender_filter, [])
+
+
+def _mail(mail_id, body, sender="prof@utdallas.edu"):
+    return Email(id=mail_id, sender=sender, subject="s", body=body)
+
+
+def test_poll_asks_every_watched_contact_and_merges_results():
+    adapter = _MultiAdapter(
+        {
+            "a.edu": [_mail("1", "Please review the onboarding document")],
+            "b.edu": [_mail("2", "The deadline is next Friday afternoon")],
+        }
+    )
+    watcher = EmailWatcher(adapter, ApprovalQueue(), ["a.edu", "b.edu", "c.edu"])
+    items = watcher.poll()
+    assert adapter.asked == ["a.edu", "b.edu", "c.edu"]
+    assert {i.email_id for i in items} == {"1", "2"}
+
+
+def test_poll_with_no_contacts_returns_nothing():
+    watcher = EmailWatcher(_MultiAdapter({}), ApprovalQueue(), [])
+    assert watcher.poll() == []
+
+
+def test_short_lines_and_plain_chatter_are_not_action_items():
+    body = "Please\nThanks again for your time yesterday\nbuild it\n"
+    watcher = EmailWatcher(_MultiAdapter({"a.edu": [_mail("1", body)]}), ApprovalQueue(), ["a.edu"])
+    # "Please" and "build it" carry a hint but are 15 characters or fewer;
+    # the middle line is long enough but has no hint.
+    assert watcher.poll() == []
+
+
+def test_action_item_keeps_sender_and_trims_the_line():
+    mail = _mail("7", "   Please install the toolkit before Monday   ", sender="ta@utdallas.edu")
+    watcher = EmailWatcher(_MultiAdapter({"a.edu": [mail]}), ApprovalQueue(), ["a.edu"])
+    (item,) = watcher.poll()
+    assert item.sender == "ta@utdallas.edu"
+    assert item.text == "Please install the toolkit before Monday"
