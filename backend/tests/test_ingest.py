@@ -233,3 +233,74 @@ def test_ingest_reports_missing_optional_dependency(tmp_path, monkeypatch, suffi
     doc = ingest(str(src), store)
 
     assert f"install {hint}" in doc.text
+
+
+def _stub_module(monkeypatch, name, **attrs):
+    import types
+
+    mod = types.ModuleType(name)
+    for key, value in attrs.items():
+        setattr(mod, key, value)
+    monkeypatch.setitem(sys.modules, name, mod)
+
+
+def test_ingest_pdf_joins_pages_and_tolerates_empty_ones(tmp_path, monkeypatch):
+    class _Page:
+        def __init__(self, text):
+            self._text = text
+
+        def extract_text(self):
+            return self._text
+
+    class _Reader:
+        def __init__(self, path):
+            self.pages = [_Page("first page"), _Page(None), _Page("third page")]
+
+    _stub_module(monkeypatch, "pypdf", PdfReader=_Reader)
+    src = tmp_path / "notes.pdf"
+    src.write_bytes(b"")
+
+    doc = ingest(str(src), SemanticStore(str(tmp_path / "sem")))
+
+    assert doc.text == "first page\n\nthird page"
+
+
+def test_ingest_pptx_collects_only_text_shapes(tmp_path, monkeypatch):
+    from types import SimpleNamespace as NS
+
+    def _shape(text):
+        return NS(has_text_frame=text is not None, text_frame=NS(text=text))
+
+    slides = [NS(shapes=[_shape("Title"), _shape(None)]), NS(shapes=[_shape("Body")])]
+    _stub_module(monkeypatch, "pptx", Presentation=lambda path: NS(slides=slides))
+    src = tmp_path / "deck.pptx"
+    src.write_bytes(b"")
+
+    doc = ingest(str(src), SemanticStore(str(tmp_path / "sem")))
+
+    assert doc.text == "Title\nBody"
+
+
+def test_ingest_docx_joins_paragraphs(tmp_path, monkeypatch):
+    from types import SimpleNamespace as NS
+
+    paragraphs = [NS(text="one"), NS(text="two")]
+    _stub_module(monkeypatch, "docx", Document=lambda path: NS(paragraphs=paragraphs))
+    src = tmp_path / "memo.docx"
+    src.write_bytes(b"")
+
+    doc = ingest(str(src), SemanticStore(str(tmp_path / "sem")))
+
+    assert doc.text == "one\ntwo"
+
+
+def test_fetch_video_transcript_rejects_unparseable_address(tmp_path):
+    infos = [(socket.AF_INET, socket.SOCK_STREAM, 0, "", ("not-an-address", 0))]
+    with (
+        patch("socket.getaddrinfo", return_value=infos),
+        patch("subprocess.run") as mock_run,
+    ):
+        result = fetch_video_transcript("https://odd.example/video", str(tmp_path))
+
+    assert result is None
+    mock_run.assert_not_called()
