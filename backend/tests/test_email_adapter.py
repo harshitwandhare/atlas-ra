@@ -84,3 +84,28 @@ def test_password_missing_raises(monkeypatch):
     monkeypatch.setitem(sys.modules, "keyring", fake)
     with pytest.raises(RuntimeError, match="keyring set"):
         ImapAdapter("imap.example.com", "me@example.com")._password()
+
+
+def test_password_returned_from_keyring(monkeypatch):
+    import sys
+    import types
+
+    seen = []
+
+    def get_password(service, user):
+        seen.append((service, user))
+        return "s3cret"
+
+    monkeypatch.setitem(sys.modules, "keyring", types.SimpleNamespace(get_password=get_password))
+    assert ImapAdapter("imap.example.com", "me@example.com")._password() == "s3cret"
+    assert seen == [("atlas-email", "me@example.com")]
+
+
+def test_fetch_skips_non_tuple_fetch_responses(adapter, monkeypatch):
+    conn = MagicMock()
+    conn.search.return_value = ("OK", [b"1 2"])
+    conn.fetch.side_effect = [("OK", [b")"]), ("OK", [(b"2", _raw("b@x.edu", "Yo", "two"))])]
+    monkeypatch.setattr("imaplib.IMAP4_SSL", lambda host: conn)
+    out = adapter.fetch_unread_from("x.edu")
+    assert [(e.id, e.subject) for e in out] == [("2", "Yo")]
+    conn.logout.assert_called_once()

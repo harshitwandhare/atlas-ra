@@ -304,3 +304,25 @@ def test_fetch_video_transcript_rejects_unparseable_address(tmp_path):
 
     assert result is None
     mock_run.assert_not_called()
+
+
+def test_ingest_stores_procedure_draft_in_meta(tmp_path):
+    src = tmp_path / "tutorial.md"
+    src.write_text(
+        "1. Install Python 3.10 from python.org\n"
+        "2. Clone the StreamDiffusion repository\n"
+        "3. Run pip install -e . inside the venv\n"
+        "4. Open the examples folder and run main.py\n",
+        encoding="utf-8",
+    )
+    store = SemanticStore(str(tmp_path / "sem"))
+    doc = ingest(str(src), store)
+    assert "Clone the StreamDiffusion" in doc.meta["procedure_draft"]
+
+
+def test_ingest_plain_prose_has_no_procedure_draft(tmp_path):
+    src = tmp_path / "essay.md"
+    src.write_text("An essay about art history with no steps in it.", encoding="utf-8")
+    store = SemanticStore(str(tmp_path / "sem"))
+    doc = ingest(str(src), store)
+    assert "procedure_draft" not in doc.meta
