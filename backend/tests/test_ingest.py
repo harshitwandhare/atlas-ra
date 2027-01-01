@@ -88,9 +88,12 @@ def test_fetch_video_transcript_rejects_non_http_scheme(tmp_path):
     mock_run.assert_not_called()
 
 
-def test_fetch_video_transcript_rejects_url_without_host(tmp_path):
+@pytest.mark.parametrize("url", ["https://", "https:///watch?v=abc"])
+def test_fetch_video_transcript_rejects_url_without_host(tmp_path, url):
+    # "https://" dies at the character filter; "https:///x" passes it and has to
+    # be caught by the netloc check instead.
     with patch("subprocess.run") as mock_run:
-        result = fetch_video_transcript("https://", str(tmp_path))
+        result = fetch_video_transcript(url, str(tmp_path))
 
     assert result is None
     mock_run.assert_not_called()
